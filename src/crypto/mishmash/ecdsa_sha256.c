@@ -45,6 +45,7 @@ struct asn1_algorithm ecdsa_with_sha256_algorithm __asn1_algorithm = {
 struct tls_signature_hash_algorithm
 tls_ecdsa_sha256 __tls_sig_hash_algorithm = {
 	.code = htons ( TLS_ECDSA_SHA256_ALGORITHM ),
+	.algorithm = &ecpubkey_algorithm,
 	.pubkey = &ecdsa_algorithm,
 	.digest = &sha256_algorithm,
 };
