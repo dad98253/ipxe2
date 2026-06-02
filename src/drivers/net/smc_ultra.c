@@ -84,9 +84,13 @@ static int ultra_probe1 ( isa_probe_addr_t ioaddr ) {
 	int checksum = 0;
 	int i;
 
-	dbg_printf("in ne_probe1, ioaddr=%04x\n",ioaddr);
+	dbg_printf("in ultra_probe1, ioaddr=%04x\n",ioaddr);
 
-	if (ioaddr == 0) return (0);
+	// Check for a valid smc ultra or EtherEZ I/O port range
+	// While these cards normally use the 0x200-0x25f, 0x280-0x31f, 0x340-0x35f, 0x380-0x39f, or
+	// 0x3c0-0x3df rabges, the EtherEZ card has a plug and play feature that can allow the
+	// BIOS to assign any port within the range 0x000-0x3ff
+	if (ioaddr > 0x3ff) return (0);
 	
 	// Read the GP2 register at offset 7 to inspect Chip ID
 	idreg = inb ( ioaddr + C795_ASIC_IOPA );
@@ -110,6 +114,7 @@ static int ultra_probe1 ( isa_probe_addr_t ioaddr ) {
 	}
 
 	if ( ( checksum & C795_CHECKSUM_MASK ) != C795_CHECKSUM_VALID ) {
+		dbg_printf("bad smc ultra checksum\n");
 		return 0;
 	}
 
@@ -209,15 +214,55 @@ static int ultra_probe ( struct nic *nic, struct isa_device *isa ) {
 	eth_rx_start = C795_RX_START_PAGE; // pages reserved for TX Buffer
 	eth_memsize  = num_pages;
 
+	// =========================================================================
+	// Combined Open & NS8390 Core Initialization
+	// =========================================================================
+
+	// Disable shared memory for safety in Programmed I/O mode
+	outb ( 0x00, eth_asic_base + C795_ASIC_MSR );
+	// Reg: MSR, Name: Memory Select Register, Fields: MEM_EN.
+	// Purpose: Write 0x00 to disable shared memory, avoiding any potential conflicts with other ISA devices.
+
+	// Configure LA Address Register to enable 16-bit operation on the bus
+	outb ( C795_LAAR_M16EN, eth_asic_base + C795_ASIC_LAAR );
+	// Reg: LAAR, Name: LA Address Register, Fields: M16EN.
+	// Purpose: Write C795_LAAR_M16EN to enable 16-bit bus transactions, which increases throughput.
+
+	// Select the Alternate Register set to configure the IRQ routing
+	outb ( C795_IRR_ALT_BANK | reg4, eth_asic_base + C795_ASIC_IRR );
+	// Reg: IRR, Name: Interrupt Request Register, Fields: REG_SET_SEL.
+	// Purpose: Assert the bank selector bit in IRR to route register access to Alternate Configuration parameters.
+
+	// Set the hardware IRQ line routing within the Alternate IRQ Configuration Register
+	unsigned char irq2reg[] = {
+		0x00, 0x00, 0x04, 0x08, 0x00, 0x0C, 0x00, 0x40,
+		0x00, 0x04, 0x44, 0x48, 0x00, 0x00, 0x00, 0x4C
+	};
+	if ( decoded_irq < 16 ) {
+		outb ( ( inb ( eth_asic_base + C795_ASIC_ALT_IRQ_REG ) & ~C795_ALT_IRQ_MASK ) | irq2reg[decoded_irq], eth_asic_base + C795_ASIC_ALT_IRQ_REG );
+		// Reg: ALT_IRQ_REG, Name: Alternate Interrupt Configuration Register, Fields: IRQ_SEL.
+		// Purpose: Mask and write IRQ routing settings matching the EEPROM configuration to connect standard lines.
+	}
+
+	// Restore standard LAN Address Register bank selection
+	outb ( reg4, eth_asic_base + C795_ASIC_IRR );
+	// Reg: IRR, Name: Interrupt Request Register, Fields: REG_SET_SEL.
+	// Purpose: Clear IRR alternate bank selection bit to return register mapper logic to normal mode.
+
 	// Configure board Control Logic to explicitly activate Programmed I/O (PIO) mode and allow interrupts
 	outb ( C795_IJR_PIO_INT_EN, eth_asic_base + C795_ASIC_IJR );
 	// Reg: IJR, Name: Initialize Jumper Register, Fields: PIO_EN / INT_EN.
-	// Purpose: Write PIO Mode + Interrupts Enable flags to Initialize Jumper Register to force PIO access.
+	// Purpose: Write C795_IJR_PIO_INT_EN to Initialize Jumper Register (IJR) to enable both PIO access mode and interrupt lanes.
 
 	// Enable buffer ring-read auto-wrap
 	outb ( C795_RSAR1_AWRAP, eth_nic_base + C795_NIC_RSAR1 );
 	// Reg: RSAR1, Name: Remote Start Address Register 1, Fields: AWRAP_EN (bit 0).
-	// Purpose: Program core remote address space to enable internal hardware memory wrapping.
+	// Purpose: Write C795_RSAR1_AWRAP to Remote Start Address Register 1 to allow hardware auto-wrapping.
+
+	// Set the early receive warning count high enough to avoid unwanted warning interrupts
+	outb ( C795_ERWCNT_DISABLE, eth_nic_base + C795_NIC_ERWCNT );
+	// Reg: ERWCNT, Name: Early Receive Warning Count Register, Fields: ERW_VAL.
+	// Purpose: Write C795_ERWCNT_DISABLE to the Early Receive Warning Count Register (ERWCNT) to bypass unnecessary early alerts.
 
 	// Print physical identification parameters
 	printf ( "smc_ultra: SMC Ultra/EtherEZ at %04x, MAC %s, IRQ %d (Programmed I/O mode).\n",

@@ -4,6 +4,16 @@
 // FILE_LICENCE ( BSD2 );
 
 // =========================================================================
+// SMC 83C795 Ethernet System Controller Configuration Include File
+//
+// Reference Document Used:
+//   Complete Title: SMC 83C795 Ethernet System Controller Data Sheet
+//   Author: Standard Microsystems Corporation (SMC / SMSC)
+//   Date: circa September 1994
+//   Download URL: https://pdf1.alldatasheet.com/datasheet-pdf/view/81729/SMSC/83C795.html
+// =========================================================================
+
+// =========================================================================
 // 83C795 General Constants, Shifts and Masks
 // =========================================================================
 #define C795_PAGE_SHIFT             8    // Core memory transfer page shift (256-byte page boundaries)
@@ -39,6 +49,10 @@
 
 #define C795_MAR_VAL_ALL            0xFF // Multicast filter configuration mask to allow all multicast packets
 #define C795_ISR_CLEAR_ALL          0xFF // Interrupt Status mask to acknowledge/clear all events
+
+#define C795_LAAR_M16EN             0x80 // Enable 16-bit master/bus size operations on LAAR
+#define C795_ALT_IRQ_MASK           0x4C // Alternate IRQ Register configuration mask
+#define C795_ERWCNT_DISABLE         0xFF // High value to bypass Early Receive Warning interrupts
 
 // =========================================================================
 // 83C795 Register Offsets
@@ -84,6 +98,7 @@
 #define C795_NIC_TCR                0x0d // Transmit Configuration Register (Page 0, Write Only)
 #define C795_NIC_DCR                0x0e // Data Configuration Register (Page 0, Read/Write)
 #define C795_NIC_IMR                0x0f // Interrupt Mask Register (Page 0, Read/Write)
+#define C795_NIC_ERWCNT             0x08 // Early Receive Warning Count Register (Page 0, Write Only)
 
 // Command Register (CR) Bit Fields
 #define C795_CR_STP                 0x01 // Stop
