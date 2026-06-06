@@ -42,7 +42,6 @@
 
 #define C795_IJR_PIO_EN             0x10 // Programmed I/O transfer enable bit
 #define C795_IJR_INT_EN             0x01 // Hardware Interrupt enable bit
-#define C795_IJR_PIO_INT_EN         0x11 // Combined hardware PIO and Interrupt flags
 
 #define C795_RSAR1_AWRAP            0x01 // Enable buffer memory read auto-wrap flag
 #define C795_RX_START_PAGE          6    // Start page of receive ring buffer area
