@@ -142,6 +142,6 @@ struct c795_ringbuffer {
 	unsigned char status;
 	unsigned char next;
 	unsigned short len;
-};
+} __attribute__((packed, aligned(4))); 
 
 #endif // _SMC_ULTRA_H
